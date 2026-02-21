@@ -1,0 +1,6 @@
+# GraphAvalanche — Core Dependencies
+# Install: pip install -r requirements.txt
+
+numpy>=1.22
+scipy>=1.9
+matplotlib>=3.5

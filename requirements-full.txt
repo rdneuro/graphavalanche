@@ -1,0 +1,17 @@
+# GraphAvalanche — Full Dependencies
+# Install: pip install -r requirements-full.txt
+#
+# Core
+numpy>=1.22
+scipy>=1.9
+matplotlib>=3.5
+
+# Neuroimaging integration
+nilearn>=0.10
+
+# External criticality tools (optional, graphavalanche has its own implementations)
+mrestimator>=0.1      # Wilting & Priesemann MR estimator (comparison/validation)
+powerlaw>=1.5         # Alstott et al. powerlaw package (comparison/validation)
+
+# Graph utilities
+networkx>=2.8
