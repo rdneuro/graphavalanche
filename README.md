@@ -8,13 +8,13 @@ A reference-quality Python library implementing the complete pipeline for detect
 
 ```bash
 # Core installation (numpy, scipy, matplotlib only)
-pip install graphavalanche
+pip install git+https://github.com/rdneuro/graphavalanche.git
 
 # Full installation with neuroimaging integration
-pip install "graphavalanche[full]"
+pip install git+https://github.com/rdneuro/graphavalanche.git"[full]"
 
 # Development installation (editable)
-git clone https://github.com/YOUR_USERNAME/graphavalanche.git
+git clone https://github.com/rdneuro/graphavalanche.git
 cd graphavalanche
 pip install -e ".[full,dev]"
 ```
@@ -27,14 +27,14 @@ from graphavalanche import detect_avalanches, adjacency_from_sc, analyze_critica
 from graphavalanche.clinical import subject_criticality_profile
 
 # Load your data
-ts = np.load('timeseries_schaefer100.npy')   # (100, 300) — parcellated rs-fMRI
-sc = np.load('sc_schaefer100_sift2.npy')     # (100, 100) — SIFT2-filtered SC
+ts = np.load('subjects/sub-001/fmri/timeseries_zscored.npy')       # (200, 390) — parcellated rs-fMRI
+sc = np.load('subjects/sub-001/dmri/connectivity_sift2.npy')       # (200, 200) — SIFT2-filtered SC
 
 # Build spatial adjacency from structural connectivity
 adj = adjacency_from_sc(sc)
 
 # Full per-subject criticality profile
-profile = subject_criticality_profile(ts, adj, subject_id='sub-01')
+profile = subject_criticality_profile(ts, adj, subject_id='sub-001')
 
 # Group comparison (e.g., controls vs COVID-ICU survivors)
 from graphavalanche.clinical import group_comparison
