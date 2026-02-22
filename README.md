@@ -11,7 +11,7 @@ A reference-quality Python library implementing the complete pipeline for detect
 pip install git+https://github.com/rdneuro/graphavalanche.git
 
 # Full installation with neuroimaging integration
-pip install git+https://github.com/rdneuro/graphavalanche.git"[full]"
+pip install "git+https://github.com/rdneuro/graphavalanche.git[full]"
 
 # Development installation (editable)
 git clone https://github.com/rdneuro/graphavalanche.git
