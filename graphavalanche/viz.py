@@ -6,7 +6,6 @@ Publication-Quality Visualization for GraphAvalanche.
 
 import numpy as np
 import matplotlib
-matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import matplotlib.gridspec as gridspec
 import matplotlib.patches as mpatches
@@ -814,10 +813,14 @@ def plot_avalanche_raster(
             break
         c = np.array(cmap(ai % 20)[:3])
         has_visible = False
-        for (node, time_idx) in aval.events:
+        for step_i, nodes_at_step in enumerate(aval.active_nodes_per_step):
+            time_idx = aval.t_start + step_i
             if t0 <= time_idx < t1:
-                raster[node, time_idx - t0] = c
-                has_visible = True
+                nodes = np.atleast_1d(nodes_at_step)
+                for node in nodes:
+                    raster[int(node), time_idx - t0] = c
+                if len(nodes) > 0:
+                    has_visible = True
         if has_visible:
             colored += 1
 
@@ -1478,15 +1481,15 @@ def plot_branching_timecourse(
     aval_sigmas = []
     aval_times = []
     for aval in catalog.avalanches:
-        steps = aval.active_nodes_per_step
-        if len(steps) > 1:
+        profile = aval.temporal_profile
+        if len(profile) > 1:
             ratios = []
-            for t in range(len(steps) - 1):
-                if steps[t] > 0:
-                    ratios.append(steps[t + 1] / steps[t])
+            for t in range(len(profile) - 1):
+                if profile[t] > 0:
+                    ratios.append(profile[t + 1] / profile[t])
             if ratios:
                 aval_sigmas.append(np.mean(ratios))
-                aval_times.append(aval.start_time)
+                aval_times.append(aval.t_start)
 
     aval_sigmas = np.array(aval_sigmas)
     aval_times = np.array(aval_times)
@@ -1740,12 +1743,13 @@ def plot_subject_dashboard(
     aval_sigmas = []
     aval_times_list = []
     for aval in catalog.avalanches:
-        steps = aval.active_nodes_per_step
-        if len(steps) > 1:
-            rs = [steps[t+1] / steps[t] for t in range(len(steps)-1) if steps[t] > 0]
+        profile = aval.temporal_profile
+        if len(profile) > 1:
+            rs = [profile[t+1] / profile[t] for t in range(len(profile)-1)
+                  if profile[t] > 0]
             if rs:
                 aval_sigmas.append(np.mean(rs))
-                aval_times_list.append(aval.start_time)
+                aval_times_list.append(aval.t_start)
     if len(aval_sigmas) > 5:
         aval_sigmas = np.array(aval_sigmas)
         aval_times_arr = np.array(aval_times_list)
