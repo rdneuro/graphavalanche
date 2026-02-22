@@ -69,10 +69,10 @@ docs = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/rdneuro/graphavalanche"
+Homepage = "https://github.com/YOUR_USERNAME/graphavalanche"
 Documentation = "https://graphavalanche.readthedocs.io"
-Repository = "https://github.com/rdneuro/graphavalanche"
-Issues = "https://github.com/rdneuro/graphavalanche/issues"
+Repository = "https://github.com/YOUR_USERNAME/graphavalanche"
+Issues = "https://github.com/YOUR_USERNAME/graphavalanche/issues"
 
 [tool.setuptools.packages.find]
 include = ["graphavalanche*"]

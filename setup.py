@@ -83,8 +83,8 @@ setup(
         "graph theory", "connected components", "computational neuroscience",
     ],
     project_urls={
-        "Homepage": "https://github.com/rdneuro/graphavalanche",
+        "Homepage": "https://github.com/YOUR_USERNAME/graphavalanche",
         "Documentation": "https://graphavalanche.readthedocs.io",
-        "Issues": "https://github.com/rdneuro/graphavalanche/issues",
+        "Issues": "https://github.com/YOUR_USERNAME/graphavalanche/issues",
     },
 )
