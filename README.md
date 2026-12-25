@@ -1,108 +1,121 @@
-# GraphAvalanche
+# graphavalanche
 
-**Neuronal Avalanche Detection and Criticality Analysis for Resting-State fMRI**
+Neuronal avalanches in resting-state fMRI, defined as **connected components of a spatiotemporal
+graph**, with the measures that are used to ask how close a brain is to criticality.
 
-A reference-quality Python library implementing the complete pipeline for detecting neuronal avalanches and assessing brain criticality from resting-state fMRI data. The core methodological innovation is defining avalanches as **connected components in a spatiotemporal graph** where spatial adjacency is informed by individual structural connectivity — replacing the standard temporal-only approach that conflates spatially disconnected activations.
+The classic definition only looks at time: an avalanche is a run of frames with some activity,
+between two silent frames. In a whole-brain recording some region is almost always active, so
+everything merges. Here two events belong to the same avalanche only if they are close in time
+**and** their regions are connected, for example by white matter.
 
-## Installation
+![Raster of a synthetic recording with each avalanche in a color](docs/raster.png)
+
+## Install
 
 ```bash
-# Core installation (numpy, scipy, matplotlib only)
-pip install graphavalanche
-
-# Full installation with neuroimaging integration
-pip install "graphavalanche[full]"
-
-# Development installation (editable)
-git clone https://github.com/YOUR_USERNAME/graphavalanche.git
-cd graphavalanche
-pip install -e ".[full,dev]"
+pip install git+https://github.com/rdneuro/graphavalanche
 ```
 
-## Quick Start
+Python 3.9 or later. It needs NumPy, SciPy and Matplotlib, and nothing else.
+
+## Use
 
 ```python
-import numpy as np
-from graphavalanche import detect_avalanches, adjacency_from_sc, analyze_criticality
-from graphavalanche.clinical import subject_criticality_profile
+import graphavalanche as ga
 
-# Load your data
-ts = np.load('timeseries_schaefer100.npy')   # (100, 300) — parcellated rs-fMRI
-sc = np.load('sc_schaefer100_sift2.npy')     # (100, 100) — SIFT2-filtered SC
+subject = ga.example_subject()                       # synthetic; or your own arrays
+timeseries, sc = subject["timeseries"], subject["sc"]   # (nodes, time) and (nodes, nodes)
 
-# Build spatial adjacency from structural connectivity
-adj = adjacency_from_sc(sc)
-
-# Full per-subject criticality profile
-profile = subject_criticality_profile(ts, adj, subject_id='sub-01')
-
-# Group comparison (e.g., controls vs COVID-ICU survivors)
-from graphavalanche.clinical import group_comparison
-results = group_comparison(ctrl_profiles, patient_profiles,
-                           group_names=('Controls', 'COVID-ICU'))
+graph = ga.adjacency_from_sc(sc, density=0.03)       # strongest 3% of the connections
+catalog = ga.detect_avalanches(timeseries, graph)
+results = ga.analyze_criticality(catalog, timeseries)
+print(ga.summarize(results, catalog))
 ```
 
-## Architecture
+For several subjects, `subject_criticality_profile` returns all the measures of one subject and
+`group_comparison` compares two groups. The [examples](examples) cover both, with surrogates,
+threshold sweeps and figures.
 
-```
-graphavalanche/
-├── __init__.py          # Clean public API
-├── detection.py         # Spatiotemporal graph construction + connected components
-├── powerlaw.py          # Discrete MLE + doubly-truncated (Deluca & Corral 2013)
-├── criticality.py       # Branching ratio (conventional + MR estimator)
-├── shape_collapse.py    # Automated γ optimization for shape collapse
-├── surrogates.py        # 4 surrogate types (phase, multivariate, IAAFT, circular)
-├── atm.py               # Avalanche Transition Matrices (Sorrentino et al. 2021)
-├── sensitivity.py       # Threshold parameter sweep
-├── clinical.py          # Per-subject profiles + group comparison
-└── viz.py               # Publication-quality visualization
-```
+## Choose the density before anything else
 
-## Key Features
+Tractography connects a large share of all the pairs of regions. If the whole matrix is used, nearly
+every region is a neighbor of every other one and the result is the classic one again. On one
+synthetic subject (200 regions, `z > 1`):
 
-### Graph-Based Avalanche Detection
+| Connections kept | Avalanches | Events in the largest one |
+|---:|---:|---:|
+| 60% | 3 | 53% |
+| 15% | 24 | 30% |
+| 5% | 104 | 14% |
+| 2% | 524 | 11% |
 
-Avalanches are defined as connected components in a spatiotemporal graph G(V, E) where vertices are suprathreshold (node, time) pairs and edges connect spatially adjacent, temporally contiguous pairs. This correctly separates simultaneous but spatially disconnected activations that the classic temporal-only method (Shriki et al. 2013) merges into single "mega-avalanches."
+`detect_avalanches` warns when more than half of the events end up together. Report the density and
+the threshold, and show that the conclusions survive changing them.
 
-Four spatial adjacency definitions are supported: structural connectivity (SIFT2 tractography), coordinate distance (k-d tree), parcellation topology (shared voxel boundaries), and full connectivity (which recovers the classic method as a special case).
+## What it measures
 
-Three event definitions following Xu et al. (2022): above-threshold, threshold crossing, and local peak.
+| | Function | Method |
+|---|---|---|
+| Size and duration exponents | `fit_powerlaw_discrete`, `fit_powerlaw_doubly_truncated` | discrete maximum likelihood, cutoff by KS distance; one or two cutoffs |
+| Is a power law plausible? | `bootstrap_powerlaw_pvalue`, `compare_distributions` | refitted synthetic data; likelihood ratios against five rivals |
+| Branching ratio | `compute_branching_ratio` | next frame over current frame, extinctions included |
+| Branching parameter | `compute_branching_ratio_mr` | multistep regression, not affected by subsampling; bias-corrected interval |
+| Scaling exponent | `fit_size_duration_scaling`, `optimize_gamma_collapse` | mean size per duration; collapse of the mean shapes |
+| Distance to criticality | `compute_dcc`, `compute_kappa` | Ma et al. 2019; Shew et al. 2009 |
+| Propagation | `compute_atm`, `atm_sc_correlation` | transition matrices, with a Mantel test against structure |
+| Controls | `surrogate_criticality_test`, `threshold_sensitivity_analysis` | four kinds of surrogates; thresholds and event definitions |
 
-### Power-Law Fitting
+![Panel with the measures of one recording](docs/panel.png)
 
-Discrete MLE via Hurwitz zeta function following Clauset, Shalizi & Newman (2009), with doubly-truncated fitting (Deluca & Corral 2013, p ≥ 0.20) to handle the finite-size effects inherent to parcellation-based fMRI. Bootstrap goodness-of-fit testing with ≥2,500 samples for ε = 0.01 precision. Full comparison suite against truncated power-law, lognormal, exponential, stretched exponential (Weibull), and gamma distributions via Vuong's likelihood ratio test. Automated x_min sensitivity analysis.
+## Checked against known answers
 
-### Criticality Metrics
+`python validation/known_answers.py` prints these numbers, and the tests repeat smaller versions.
 
-Branching ratio estimation via both the conventional method and the MR estimator (Wilting & Priesemann 2018), which is subsampling-robust and thus strongly preferred for fMRI. Size-duration scaling ⟨S⟩ ~ D^γ, crackling noise exponent relation γ = (α-1)/(τ-1) (Sethna et al. 2001), DCC κ, automated shape collapse with γ optimization producing three independent γ estimates (γ_pred, γ_fit, γ_collapse), and functional E/I ratio proxy.
+A textbook branching process with branching parameter *m*, 20,000 avalanches:
 
-### Surrogate Testing
+| True *m* | Branching ratio | Size exponent | Duration exponent | Gamma from the collapse |
+|---:|---:|---:|---:|---:|
+| 0.80 | 0.799 | | | |
+| 0.90 | 0.899 | | | |
+| 1.00 (theory: 1.5, 2, 2) | 1.000 | 1.49 | 1.90 | 2.03 |
 
-Four surrogate types targeting distinct null hypotheses: phase-shuffled (H₀: linear autocorrelation), multivariate phase (H₀: linear multivariate dynamics), IAAFT (H₀: linear Gaussian + static nonlinearity), and circular time-shift (H₀: no inter-regional synchrony). Integrated pipeline generates surrogates, detects avalanches, computes all metrics, and reports p-values and z-scores.
+- **Power laws.** On 1,000 events with exponent 2.0 the fit finds 2.006 ± 0.035, and the goodness-of-fit
+  test rejects 10% of true power laws at the 0.1 level, as it should. Exponents, KS distances and
+  likelihood ratios agree with the `powerlaw` package.
+- **Branching parameter in 400 frames.** The raw estimate of 0.95 is 0.932 and the corrected one 0.946.
+  The 95% interval covers the truth in 83% to 96% of the recordings, so read it as slightly
+  optimistic.
 
-### Clinical Pipeline
+## Limits worth knowing before writing a paper
 
-Per-subject criticality profiles mapping each subject onto the subcritical–critical–supercritical spectrum. Group comparison with Mann-Whitney U, Welch's t-test, Cohen's d, and rank-biserial correlation. Avalanche Transition Matrices with structural connectivity correlation.
+- **BOLD is not neural activity.** White-noise activity seen through a hemodynamic response already
+  gives a branching parameter of about 0.4. Compare it between groups or conditions; do not read it
+  as the branching parameter of the cortex.
+- **The other measures can point the wrong way.** In two synthetic groups that differ only in *m*
+  (0.95 and 0.70), the regression estimate ranks them correctly through BOLD, while the branching
+  ratio inside the avalanches and kappa rank them the other way round
+  (`examples/03_two_groups.py`).
+- **A power law is not criticality.** Thresholded noise can produce one. Three of the four surrogates
+  destroy the functional connectivity; beating them shows that regions are coordinated, nothing more.
+- **Do not choose the threshold that gives a branching ratio of 1** and then report that the ratio is 1.
 
-## Dependencies
+## Data
 
-**Core** (required): `numpy ≥ 1.22`, `scipy ≥ 1.9`, `matplotlib ≥ 3.5`
-
-**Full** (optional): `nilearn`, `mrestimator`, `powerlaw`, `networkx`
+The examples use synthetic subjects: a modular connectome, a branching process that runs on it, and a
+hemodynamic response. No recording of a real person is distributed here. `extras/` has the centroids
+of the Schaefer parcellations in MNI space, from the
+[CBIG repository](https://github.com/ThomasYeoLab/CBIG) (Schaefer et al. 2018, MIT license), for
+graphs based on distance.
 
 ## References
 
-- Tagliazucchi et al. (2012) *Front Physiol* 3:15
-- Shriki et al. (2013) *J Neurosci* 33:7079–7090
-- Clauset, Shalizi & Newman (2009) *SIAM Rev* 51:661–703
-- Wilting & Priesemann (2018) *Nat Commun* 9:2325
-- Sorrentino et al. (2021) *eLife* 10:e67400
-- Xu, Feng & Yu (2022) *Hum Brain Mapp* 43:2534–2553
-- Friedman et al. (2012) *Phys Rev Lett* 108:208102
-- Deluca & Corral (2013) *Acta Geophys* 61:1351–1394
-- Fontenele et al. (2019) *Phys Rev Lett* 122:208101
-- Marshall et al. (2016) *Front Physiol* 7:250
+Beggs and Plenz (2003) *J Neurosci* 23:11167. Clauset, Shalizi and Newman (2009) *SIAM Rev* 51:661.
+Deluca and Corral (2013) *Acta Geophys* 61:1351. Friedman et al. (2012) *Phys Rev Lett* 108:208102.
+Ma et al. (2019) *Neuron* 104:655. Marshall et al. (2016) *Front Physiol* 7:250.
+Shew et al. (2009) *J Neurosci* 29:15595. Shriki et al. (2013) *J Neurosci* 33:7079.
+Sorrentino et al. (2021) *eLife* 10:e67400. Tagliazucchi et al. (2012) *Front Physiol* 3:15.
+Wilting and Priesemann (2018) *Nat Commun* 9:2325. Xu, Feng and Yu (2022) *Hum Brain Mapp* 43:2534.
 
 ## License
 
-MIT
+MIT, see [LICENSE](LICENSE).

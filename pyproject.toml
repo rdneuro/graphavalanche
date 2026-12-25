@@ -1,111 +1,49 @@
 [build-system]
-requires = ["setuptools>=68.0", "wheel"]
-build-backend = "setuptools.build_meta"
+requires = ["hatchling>=1.26"]
+build-backend = "hatchling.build"
 
 [project]
 name = "graphavalanche"
-version = "0.1.0"
-description = "Neuronal avalanche detection and criticality analysis for resting-state fMRI via spatiotemporal graph connected components"
+version = "0.2.0"
+description = "Neuronal avalanches in fMRI as connected components of a spatiotemporal graph"
 readme = "README.md"
-license = {text = "MIT"}
 requires-python = ">=3.9"
-authors = [
-    {name = "GraphAvalanche Contributors"},
-]
-keywords = [
-    "neuroimaging",
-    "fMRI",
-    "criticality",
-    "neuronal avalanches",
-    "power-law",
-    "branching ratio",
-    "brain dynamics",
-    "resting-state",
-    "graph theory",
-    "connected components",
-    "computational neuroscience",
-]
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Rodrigo Debona" }]
+keywords = ["neuroimaging", "fMRI", "criticality", "neuronal avalanches", "power law",
+            "branching ratio", "connectomics", "computational neuroscience"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Science/Research",
-    "License :: OSI Approved :: MIT License",
-    "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.9",
-    "Programming Language :: Python :: 3.10",
-    "Programming Language :: Python :: 3.11",
-    "Programming Language :: Python :: 3.12",
-    "Programming Language :: Python :: 3.13",
     "Topic :: Scientific/Engineering :: Bio-Informatics",
-    "Topic :: Scientific/Engineering :: Medical Science Apps.",
     "Topic :: Scientific/Engineering :: Physics",
 ]
-dependencies = [
-    "numpy>=1.22",
-    "scipy>=1.9",
-    "matplotlib>=3.5",
-]
+dependencies = ["numpy>=1.23", "scipy>=1.9", "matplotlib>=3.6"]
 
 [project.optional-dependencies]
-full = [
-    "nilearn>=0.10",
-    "mrestimator>=0.1",
-    "powerlaw>=1.5",
-    "networkx>=2.8",
-]
-dev = [
-    "pytest>=7.0",
-    "pytest-cov>=4.0",
-    "flake8>=6.0",
-    "black>=23.0",
-    "mypy>=1.0",
-    "pre-commit>=3.0",
-]
-docs = [
-    "sphinx>=6.0",
-    "sphinx-rtd-theme>=1.2",
-    "numpydoc>=1.5",
-    "myst-parser>=1.0",
-]
+test = ["pytest>=7.0", "powerlaw>=1.5"]
 
 [project.urls]
-Homepage = "https://github.com/YOUR_USERNAME/graphavalanche"
-Documentation = "https://graphavalanche.readthedocs.io"
-Repository = "https://github.com/YOUR_USERNAME/graphavalanche"
-Issues = "https://github.com/YOUR_USERNAME/graphavalanche/issues"
+Homepage = "https://github.com/rdneuro/graphavalanche"
+Issues = "https://github.com/rdneuro/graphavalanche/issues"
+Changelog = "https://github.com/rdneuro/graphavalanche/blob/main/CHANGELOG.md"
 
-[tool.setuptools.packages.find]
-include = ["graphavalanche*"]
+[tool.hatch.build.targets.wheel]
+packages = ["src/graphavalanche"]
 
-[tool.setuptools.package-data]
-graphavalanche = ["py.typed"]
-
-# ---- Tool configuration ----
-
-[tool.black]
-line-length = 100
-target-version = ["py39", "py310", "py311", "py312"]
-
-[tool.mypy]
-python_version = "3.9"
-warn_return_any = true
-warn_unused_configs = true
-ignore_missing_imports = true
+[tool.hatch.build.targets.sdist]
+include = ["src", "tests", "examples", "validation", "README.md", "CHANGELOG.md", "LICENSE"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-v --tb=short"
-filterwarnings = [
-    "ignore::DeprecationWarning",
-]
+addopts = "-q"
+filterwarnings = ["error::RuntimeWarning"]
 
-[tool.coverage.run]
-source = ["graphavalanche"]
-omit = ["*/tests/*", "*/viz.py"]
+[tool.ruff]
+line-length = 110
 
-[tool.coverage.report]
-exclude_lines = [
-    "pragma: no cover",
-    "if __name__ == .__main__.",
-    "raise NotImplementedError",
-]
+[tool.ruff.lint]
+select = ["E", "F", "W", "B"]
+ignore = ["B905", "E731"]
